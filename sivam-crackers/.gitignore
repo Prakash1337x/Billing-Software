@@ -1,0 +1,18 @@
+# Backend
+backend/target/
+backend/.mvn/
+*.class
+*.jar
+*.war
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Node (if used locally)
+node_modules/
+
+# Logs
+*.log

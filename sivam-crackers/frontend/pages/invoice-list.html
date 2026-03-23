@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice List — Sivam Crackers</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Invoice List</div>
+      <div class="topbar-actions">
+        <a href="new-invoice.html" class="btn btn-primary">+ New Invoice</a>
+      </div>
+    </div>
+    <div class="page-body">
+      <div id="toast" class="alert" style="display:none"></div>
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="filterBy('ALL',this)">All</button>
+        <button class="filter-tab" onclick="filterBy('PENDING',this)">Pending</button>
+        <button class="filter-tab" onclick="filterBy('PAID',this)">Paid</button>
+        <button class="filter-tab" onclick="filterBy('OVERDUE',this)">Overdue</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Invoice #</th><th>Customer</th><th>Date</th><th>Taxable</th><th>GST</th><th>Total</th><th>Type</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="inv-tbody">
+              <tr><td colspan="9" class="text-center"><span class="spinner"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script>
+let allInvoices = [];
+
+(async () => {
+  await loadProfile();
+  renderSidebar();
+  await loadInvoices();
+})();
+
+async function loadInvoices() {
+  try {
+    allInvoices = await API.getInvoices();
+    renderTable(allInvoices);
+  } catch(e) {
+    showToast('Failed to load invoices', 'danger');
+    document.getElementById('inv-tbody').innerHTML = '<tr><td colspan="9" class="empty-state">Backend not connected</td></tr>';
+  }
+}
+
+function renderTable(list) {
+  const tbody = document.getElementById('inv-tbody');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icon">🧾</div>No invoices found</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(inv => {
+    const gstAmt = (inv.cgst||0)+(inv.sgst||0)+(inv.igst||0);
+    const d = inv.invoiceDate ? new Date(inv.invoiceDate).toLocaleDateString('en-IN',{day:'numeric',month:'short'}) : '—';
+    return `<tr>
+      <td class="fw-600">${inv.invoiceNumber}</td>
+      <td>${inv.customer?.name||'—'}</td>
+      <td class="text-muted">${d}</td>
+      <td>${fmt(inv.subtotal)}</td>
+      <td>${fmt(gstAmt)}</td>
+      <td class="fw-600">${fmt(inv.total)}</td>
+      <td>${gstBadge(inv.gstType)}</td>
+      <td>${statusBadge(inv.status)}</td>
+      <td>
+        <div class="flex flex-gap-8">
+          ${inv.status!=='PAID'?`<button class="btn btn-success btn-sm" onclick="markPaid(${inv.id})">Mark Paid</button>`:''}
+          ${inv.status==='PENDING'?`<button class="btn btn-ghost btn-sm" onclick="markOverdue(${inv.id})">Overdue</button>`:''}
+          <button class="btn btn-danger btn-sm" onclick="delInv(${inv.id})">Del</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function filterBy(status, el) {
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  const filtered = status === 'ALL' ? allInvoices : allInvoices.filter(i => i.status === status);
+  renderTable(filtered);
+}
+
+async function markPaid(id) {
+  try { await API.updateStatus(id,'PAID'); showToast('Marked as Paid!'); await loadInvoices(); }
+  catch(e) { showToast('Failed', 'danger'); }
+}
+async function markOverdue(id) {
+  try { await API.updateStatus(id,'OVERDUE'); showToast('Marked as Overdue'); await loadInvoices(); }
+  catch(e) { showToast('Failed', 'danger'); }
+}
+async function delInv(id) {
+  if (!confirm('Delete this invoice?')) return;
+  try { await API.deleteInvoice(id); showToast('Deleted'); await loadInvoices(); }
+  catch(e) { showToast('Failed', 'danger'); }
+}
+</script>
+</body>
+</html>

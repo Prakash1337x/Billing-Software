@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Customers — Sivam Crackers</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Customers</div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" onclick="openModal('customer-modal')">+ Add Customer</button>
+      </div>
+    </div>
+    <div class="page-body">
+      <div id="toast" class="alert" style="display:none"></div>
+      <div class="card">
+        <div class="card-body" style="padding-bottom:0">
+          <input class="form-control" id="search" placeholder="Search customers..." style="max-width:320px" oninput="filterCustomers(this.value)">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>Name</th><th>WhatsApp</th><th>GSTIN</th><th>State</th><th>Bills</th><th>Balance</th><th>Actions</th>
+            </tr></thead>
+            <tbody id="customers-tbody">
+              <tr><td colspan="7" class="text-center"><span class="spinner"></span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="customer-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modal-title">Add Customer</span>
+      <button class="btn btn-ghost btn-icon" onclick="closeModal('customer-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Name *</label>
+          <input class="form-control" id="f-name" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">WhatsApp Number</label>
+          <input class="form-control" id="f-whatsapp" placeholder="10 digits">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">GSTIN</label>
+          <input class="form-control" id="f-gstin" placeholder="e.g. 33AABCS1234A1Z5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <select class="form-control" id="f-state">
+            <option>Tamil Nadu</option><option>Karnataka</option><option>Maharashtra</option>
+            <option>Andhra Pradesh</option><option>Telangana</option><option>Kerala</option>
+            <option>Delhi</option><option>Gujarat</option><option>Rajasthan</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <textarea class="form-control" id="f-address" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('customer-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script>
+let allCustomers = [];
+
+(async () => {
+  await loadProfile();
+  renderSidebar();
+  await loadCustomers();
+})();
+
+async function loadCustomers() {
+  try {
+    allCustomers = await API.getCustomers();
+    renderTable(allCustomers);
+  } catch(e) {
+    showToast('Failed to load customers. Backend running?', 'danger');
+    document.getElementById('customers-tbody').innerHTML =
+      '<tr><td colspan="7" class="empty-state">Could not connect to backend</td></tr>';
+  }
+}
+
+function renderTable(list) {
+  const tbody = document.getElementById('customers-tbody');
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">👤</div>No customers yet</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(c => `
+    <tr>
+      <td class="fw-600">${c.name}</td>
+      <td><a href="https://wa.me/${c.whatsapp}" target="_blank" style="color:var(--success)">💬 ${c.whatsapp||'—'}</a></td>
+      <td class="text-muted" style="font-size:12px">${c.gstin||'—'}</td>
+      <td>${c.state||'—'}</td>
+      <td>—</td>
+      <td>${c.balance > 0 ? `<span style="color:var(--danger);font-weight:600">${fmt(c.balance)}</span>` : '<span class="text-muted">Clear</span>'}</td>
+      <td>
+        <div class="flex flex-gap-8">
+          <button class="btn btn-secondary btn-sm" onclick="editCustomer(${c.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteCustomer(${c.id},'${c.name}')">Del</button>
+        </div>
+      </td>
+    </tr>`).join('');
+}
+
+function filterCustomers(q) {
+  const filtered = q ? allCustomers.filter(c => c.name.toLowerCase().includes(q.toLowerCase()) || (c.whatsapp||'').includes(q)) : allCustomers;
+  renderTable(filtered);
+}
+
+function editCustomer(id) {
+  const c = allCustomers.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('edit-id').value = id;
+  document.getElementById('f-name').value = c.name;
+  document.getElementById('f-whatsapp').value = c.whatsapp||'';
+  document.getElementById('f-gstin').value = c.gstin||'';
+  document.getElementById('f-state').value = c.state||'Tamil Nadu';
+  document.getElementById('f-address').value = c.address||'';
+  document.getElementById('modal-title').textContent = 'Edit Customer';
+  openModal('customer-modal');
+}
+
+async function saveCustomer() {
+  const id = document.getElementById('edit-id').value;
+  const data = {
+    name: document.getElementById('f-name').value.trim(),
+    whatsapp: document.getElementById('f-whatsapp').value.trim(),
+    gstin: document.getElementById('f-gstin').value.trim(),
+    state: document.getElementById('f-state').value,
+    address: document.getElementById('f-address').value.trim(),
+    balance: 0
+  };
+  if (!data.name) { showToast('Name is required', 'danger'); return; }
+  try {
+    if (id) await API.updateCustomer(id, data);
+    else await API.createCustomer(data);
+    closeModal('customer-modal');
+    resetForm();
+    showToast(id ? 'Customer updated!' : 'Customer added!');
+    await loadCustomers();
+  } catch(e) { showToast('Save failed: ' + e.message, 'danger'); }
+}
+
+async function deleteCustomer(id, name) {
+  if (!confirm(`Delete "${name}"?`)) return;
+  try {
+    await API.deleteCustomer(id);
+    showToast('Customer deleted');
+    await loadCustomers();
+  } catch(e) { showToast('Delete failed', 'danger'); }
+}
+
+function resetForm() {
+  ['edit-id','f-name','f-whatsapp','f-gstin','f-address'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('f-state').value='Tamil Nadu';
+  document.getElementById('modal-title').textContent='Add Customer';
+}
+
+document.getElementById('customer-modal').addEventListener('click', e => {
+  if (e.target.id === 'customer-modal') { closeModal('customer-modal'); resetForm(); }
+});
+</script>
+</body>
+</html>

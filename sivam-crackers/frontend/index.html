@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sivam Crackers — Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Dashboard</div>
+        <div class="topbar-meta" id="today-date"></div>
+      </div>
+      <div class="topbar-actions">
+        <a href="pages/new-invoice.html" class="btn btn-primary">+ New Invoice</a>
+      </div>
+    </div>
+    <div class="page-body">
+      <div id="toast" class="alert" style="display:none"></div>
+
+      <!-- Stats -->
+      <div class="stat-grid" id="stat-grid">
+        <div class="stat-card highlight">
+          <div class="stat-label">Revenue (paid)</div>
+          <div class="stat-value" id="stat-revenue">—</div>
+          <div class="stat-sub" id="stat-paid-count">— paid invoices</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Invoices</div>
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-sub" id="stat-pending-count">— pending/overdue</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">GST Collected</div>
+          <div class="stat-value" id="stat-gst">—</div>
+          <div class="stat-sub">28% HSN 3604</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Low Stock</div>
+          <div class="stat-value" id="stat-lowstock">—</div>
+          <div class="stat-sub">Below 20 boxes</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:20px;">
+        <!-- Recent Invoices -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Recent Invoices</span>
+            <a href="pages/new-invoice.html" class="btn btn-secondary btn-sm">+ New Invoice</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr>
+                <th>Invoice #</th><th>Customer</th><th>Total</th><th>GST</th><th>Status</th><th>Actions</th>
+              </tr></thead>
+              <tbody id="invoice-tbody">
+                <tr><td colspan="6" class="text-center text-muted"><span class="spinner"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Stock Alerts -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">Stock Alerts</span></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Product</th><th>Stock</th><th>Status</th></tr></thead>
+              <tbody id="stock-tbody">
+                <tr><td colspan="3" class="text-center text-muted"><span class="spinner"></span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script>
+(async () => {
+  await loadProfile();
+  renderSidebar();
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'});
+
+  try {
+    const [stats, invoices, lowStock] = await Promise.all([
+      API.getDashboard(), API.getInvoices(), API.getLowStock()
+    ]);
+
+    document.getElementById('stat-revenue').textContent = fmt(stats.revenue);
+    document.getElementById('stat-paid-count').textContent = stats.paidInvoices + ' paid invoices';
+    document.getElementById('stat-total').textContent = stats.totalInvoices;
+    document.getElementById('stat-pending-count').textContent = stats.pendingInvoices + ' pending/overdue';
+    document.getElementById('stat-gst').textContent = fmt(stats.gstCollected);
+    document.getElementById('stat-lowstock').textContent = lowStock.length;
+
+    const tbody = document.getElementById('invoice-tbody');
+    if (!invoices.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No invoices yet</td></tr>';
+    } else {
+      tbody.innerHTML = invoices.slice(0,8).map(inv => `
+        <tr>
+          <td class="fw-600">${inv.invoiceNumber}</td>
+          <td>${inv.customer?.name||'—'}</td>
+          <td>${fmt(inv.total)}</td>
+          <td>${fmt((inv.cgst||0)+(inv.sgst||0)+(inv.igst||0))}</td>
+          <td>${statusBadge(inv.status)}</td>
+          <td>
+            ${inv.status==='PENDING'||inv.status==='OVERDUE'
+              ? `<button class="btn btn-success btn-sm" onclick="markPaid(${inv.id})">Mark Paid</button>`
+              : `<span class="text-muted" style="font-size:18px">💬</span>`}
+          </td>
+        </tr>`).join('');
+    }
+
+    const stbody = document.getElementById('stock-tbody');
+    if (!lowStock.length) {
+      stbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted">All stocks OK</td></tr>';
+    } else {
+      stbody.innerHTML = lowStock.map(p => {
+        const pct = Math.min(100, (p.stockQty / (p.lowStockThreshold||20)) * 100);
+        return `<tr>
+          <td class="fw-600">${p.name}</td>
+          <td>
+            <div class="stock-bar-wrap">
+              <div class="stock-bar"><div class="stock-bar-fill low" style="width:${pct}%"></div></div>
+              <span>${p.stockQty}</span>
+            </div>
+          </td>
+          <td><span class="badge badge-low">Low</span></td>
+        </tr>`;
+      }).join('');
+    }
+  } catch(e) {
+    showToast('Failed to load dashboard. Is the backend running?', 'danger');
+  }
+})();
+
+async function markPaid(id) {
+  try {
+    await API.updateStatus(id, 'PAID');
+    showToast('Invoice marked as paid!');
+    setTimeout(() => location.reload(), 800);
+  } catch(e) { showToast('Failed to update', 'danger'); }
+}
+</script>
+</body>
+</html>

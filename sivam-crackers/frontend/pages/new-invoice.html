@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New Invoice — Sivam Crackers</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.inv-num{font-size:13px;color:var(--text-muted);background:var(--surface-2);padding:4px 12px;border-radius:999px;font-weight:600;}
+.item-row{display:grid;grid-template-columns:2fr 80px 130px 130px 36px;gap:10px;align-items:center;margin-bottom:10px;}
+.totals-box{background:var(--surface-2);border-radius:var(--radius);padding:16px 20px;margin-top:16px;}
+.total-row{display:flex;justify-content:space-between;padding:4px 0;font-size:14px;}
+.total-row.grand{font-family:'Noto Serif',serif;font-size:18px;font-weight:700;border-top:1px solid var(--border);margin-top:8px;padding-top:10px;}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">New Invoice</div>
+      <div class="topbar-actions">
+        <span class="inv-num" id="inv-num">INV-????</span>
+      </div>
+    </div>
+    <div class="page-body">
+      <div id="toast" class="alert" style="display:none"></div>
+      <div style="display:grid;grid-template-columns:1fr 320px;gap:20px;">
+        <!-- Form -->
+        <div class="card card-body">
+          <!-- Customer + Date -->
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Customer</label>
+              <input class="form-control" id="cust-search" placeholder="Type to search customer..." oninput="searchCustomer(this.value)" autocomplete="off">
+              <div id="cust-dropdown" style="position:relative;"></div>
+              <input type="hidden" id="cust-id">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Invoice Date</label>
+              <input class="form-control" id="inv-date" type="date">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">GSTIN (auto-fill)</label>
+              <input class="form-control" id="cust-gstin" placeholder="Auto-filled on customer select" readonly>
+            </div>
+            <div class="form-group">
+              <label class="form-label">GST Type</label>
+              <select class="form-control" id="gst-type" onchange="recalc()">
+                <option value="INTRASTATE">Intrastate — CGST + SGST</option>
+                <option value="INTERSTATE">Interstate — IGST</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <div class="toggle-wrap">
+              <label class="toggle">
+                <input type="checkbox" id="gst-applicable" checked onchange="recalc()">
+                <span class="toggle-slider"></span>
+              </label>
+              <span style="font-size:13px;font-weight:500">GST Applicable?</span>
+              <span class="text-muted" style="font-size:12px">Turn off for B2C / unregistered buyer</span>
+            </div>
+          </div>
+
+          <!-- Items -->
+          <div style="margin-top:8px">
+            <div class="flex-between mb-16">
+              <span class="fw-600" style="font-size:14px">Items</span>
+            </div>
+            <div style="display:grid;grid-template-columns:2fr 80px 130px 130px 36px;gap:10px;margin-bottom:6px;">
+              <span class="form-label">Product</span>
+              <span class="form-label">Qty</span>
+              <span class="form-label">Rate (₹)</span>
+              <span class="form-label">Amount</span>
+              <span></span>
+            </div>
+            <div id="items-container"></div>
+            <button class="btn btn-secondary btn-sm mt-8" onclick="addItemRow()">+ Add item</button>
+          </div>
+
+          <!-- Totals -->
+          <div class="totals-box">
+            <div class="total-row"><span>Subtotal</span><span id="t-sub">₹0</span></div>
+            <div id="tax-rows"></div>
+            <div class="total-row grand"><span>Grand Total</span><span id="t-total">₹0</span></div>
+          </div>
+
+          <!-- Buttons -->
+          <div class="flex flex-gap-12 mt-16">
+            <button class="btn btn-primary" onclick="saveInvoice(true)">💬 Save & Send WhatsApp</button>
+            <button class="btn btn-secondary" onclick="saveInvoice(false)">Save only</button>
+            <button class="btn btn-ghost" onclick="showPreview()">Preview</button>
+          </div>
+        </div>
+
+        <!-- Preview panel -->
+        <div>
+          <div class="card card-body" id="preview-panel" style="display:none;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:16px;">
+              <div>
+                <div style="font-family:'Noto Serif',serif;font-size:20px;font-weight:700" id="prev-biz">Sivam Crackers</div>
+                <div class="text-muted" id="prev-addr"></div>
+                <div class="text-muted" id="prev-gstin"></div>
+              </div>
+              <div style="text-align:right">
+                <div class="fw-600" id="prev-invno"></div>
+                <div class="text-muted" id="prev-date"></div>
+              </div>
+            </div>
+            <div style="margin-bottom:8px"><strong>To:</strong> <span id="prev-cust"></span></div>
+            <table class="inv-table">
+              <thead><tr><th>#</th><th>Product</th><th>Qty</th><th>Rate</th><th>Amt</th></tr></thead>
+              <tbody id="prev-items"></tbody>
+            </table>
+            <table class="inv-totals" style="margin-left:auto;width:100%">
+              <tbody id="prev-totals"></tbody>
+            </table>
+          </div>
+          <div class="card card-body" id="preview-placeholder">
+            <div class="empty-state"><div class="empty-state-icon">👁</div>Click Preview to see invoice</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script>
+let products = [];
+let customers = [];
+let items = [];
+let profile = {};
+
+(async () => {
+  await loadProfile();
+  profile = JSON.parse(localStorage.getItem('bizProfile')||'{}');
+  renderSidebar();
+  document.getElementById('inv-date').value = new Date().toISOString().split('T')[0];
+
+  const [prods, custs] = await Promise.all([API.getProducts(), API.getCustomers()]);
+  products = prods; customers = custs;
+  addItemRow();
+})();
+
+// ---- Customer search ----
+let custTimeout;
+function searchCustomer(q) {
+  clearTimeout(custTimeout);
+  document.getElementById('cust-id').value='';
+  if (!q) { document.getElementById('cust-dropdown').innerHTML=''; return; }
+  custTimeout = setTimeout(() => {
+    const matches = customers.filter(c => c.name.toLowerCase().includes(q.toLowerCase()));
+    const dd = document.getElementById('cust-dropdown');
+    if (!matches.length) { dd.innerHTML=''; return; }
+    dd.innerHTML = `<div style="position:absolute;top:2px;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-md);z-index:50;max-height:200px;overflow-y:auto;">
+      ${matches.map(c=>`<div style="padding:10px 14px;cursor:pointer;font-size:13.5px;" onmousedown="selectCustomer(${c.id})">${c.name} <span class="text-muted">${c.whatsapp||''}</span></div>`).join('')}
+    </div>`;
+  }, 200);
+}
+
+function selectCustomer(id) {
+  const c = customers.find(x=>x.id===id);
+  if (!c) return;
+  document.getElementById('cust-id').value=id;
+  document.getElementById('cust-search').value=c.name;
+  document.getElementById('cust-gstin').value=c.gstin||'';
+  document.getElementById('gst-type').value = c.state==='Tamil Nadu'?'INTRASTATE':'INTERSTATE';
+  document.getElementById('cust-dropdown').innerHTML='';
+  recalc();
+}
+
+// ---- Items ----
+function addItemRow() {
+  const idx = items.length;
+  items.push({ productId: '', qty: 1, rate: 0, amount: 0 });
+  const div = document.createElement('div');
+  div.className='item-row'; div.id=`item-row-${idx}`;
+  div.innerHTML = `
+    <select class="form-control" id="item-prod-${idx}" onchange="onProductChange(${idx})">
+      <option value="">-- Select Product --</option>
+      ${products.map(p=>`<option value="${p.id}" data-rate="${p.pricePerBox}">${p.name}</option>`).join('')}
+    </select>
+    <input class="form-control" id="item-qty-${idx}" type="number" value="1" min="1" oninput="onQtyChange(${idx})">
+    <input class="form-control" id="item-rate-${idx}" type="number" value="0" oninput="onRateChange(${idx})">
+    <input class="form-control" id="item-amt-${idx}" type="number" value="0" readonly style="background:var(--surface-2)">
+    <button class="btn btn-ghost btn-icon" onclick="removeItem(${idx})">✕</button>`;
+  document.getElementById('items-container').appendChild(div);
+}
+
+function onProductChange(idx) {
+  const sel = document.getElementById(`item-prod-${idx}`);
+  const opt = sel.options[sel.selectedIndex];
+  const rate = parseFloat(opt.dataset.rate)||0;
+  document.getElementById(`item-rate-${idx}`).value = rate;
+  items[idx].productId = sel.value;
+  items[idx].rate = rate;
+  onQtyChange(idx);
+}
+
+function onQtyChange(idx) {
+  const qty = parseInt(document.getElementById(`item-qty-${idx}`).value)||0;
+  const rate = parseFloat(document.getElementById(`item-rate-${idx}`).value)||0;
+  const amt = qty * rate;
+  document.getElementById(`item-amt-${idx}`).value = amt.toFixed(2);
+  items[idx].qty = qty; items[idx].rate = rate; items[idx].amount = amt;
+  recalc();
+}
+
+function onRateChange(idx) {
+  items[idx].rate = parseFloat(document.getElementById(`item-rate-${idx}`).value)||0;
+  onQtyChange(idx);
+}
+
+function removeItem(idx) {
+  const el = document.getElementById(`item-row-${idx}`);
+  if (el) el.remove();
+  items[idx] = null;
+  recalc();
+}
+
+function recalc() {
+  const sub = (items.filter(Boolean)).reduce((s,i) => s + (i.amount||0), 0);
+  const gstOn = document.getElementById('gst-applicable').checked;
+  const type = document.getElementById('gst-type').value;
+  document.getElementById('t-sub').textContent = fmtFull(sub);
+
+  let taxRows = '';
+  let total = sub;
+  if (gstOn) {
+    if (type==='INTRASTATE') {
+      const cgst = sub*0.14, sgst = sub*0.14;
+      taxRows = `<div class="total-row"><span>CGST @14%</span><span>${fmtFull(cgst)}</span></div>
+                 <div class="total-row"><span>SGST @14%</span><span>${fmtFull(sgst)}</span></div>`;
+      total = sub + cgst + sgst;
+    } else {
+      const igst = sub*0.28;
+      taxRows = `<div class="total-row"><span>IGST @28%</span><span>${fmtFull(igst)}</span></div>`;
+      total = sub + igst;
+    }
+  }
+  document.getElementById('tax-rows').innerHTML = taxRows;
+  document.getElementById('t-total').textContent = fmtFull(total);
+}
+
+function showPreview() {
+  document.getElementById('preview-placeholder').style.display='none';
+  document.getElementById('preview-panel').style.display='block';
+
+  const p = JSON.parse(localStorage.getItem('bizProfile')||'{}');
+  document.getElementById('prev-biz').textContent = p.businessName||'Sivam Crackers';
+  document.getElementById('prev-addr').textContent = p.address||'';
+  document.getElementById('prev-gstin').textContent = p.gstin ? 'GSTIN: '+p.gstin : '';
+  document.getElementById('prev-invno').textContent = document.getElementById('inv-num').textContent;
+  document.getElementById('prev-date').textContent = document.getElementById('inv-date').value;
+  document.getElementById('prev-cust').textContent = document.getElementById('cust-search').value||'—';
+
+  const validItems = items.filter(Boolean).filter(i=>i.productId);
+  document.getElementById('prev-items').innerHTML = validItems.map((item,i)=>{
+    const prod = products.find(p=>p.id==item.productId);
+    return `<tr><td>${i+1}</td><td>${prod?.name||'—'}</td><td>${item.qty}</td><td>₹${item.rate}</td><td>₹${item.amount.toFixed(2)}</td></tr>`;
+  }).join('');
+
+  const sub = validItems.reduce((s,i)=>s+i.amount,0);
+  const gstOn = document.getElementById('gst-applicable').checked;
+  const type = document.getElementById('gst-type').value;
+  let rows = `<tr><td>Subtotal</td><td style="text-align:right">₹${sub.toFixed(2)}</td></tr>`;
+  let total = sub;
+  if (gstOn) {
+    if (type==='INTRASTATE') {
+      const c=sub*0.14,s=sub*0.14;
+      rows+=`<tr><td>CGST @14%</td><td style="text-align:right">₹${c.toFixed(2)}</td></tr>
+             <tr><td>SGST @14%</td><td style="text-align:right">₹${s.toFixed(2)}</td></tr>`;
+      total=sub+c+s;
+    } else {
+      const ig=sub*0.28;
+      rows+=`<tr><td>IGST @28%</td><td style="text-align:right">₹${ig.toFixed(2)}</td></tr>`;
+      total=sub+ig;
+    }
+  }
+  rows+=`<tr class="inv-grand"><td>Grand Total</td><td style="text-align:right">₹${total.toFixed(2)}</td></tr>`;
+  document.getElementById('prev-totals').innerHTML = rows;
+}
+
+async function saveInvoice(sendWA) {
+  const custId = document.getElementById('cust-id').value;
+  if (!custId) { showToast('Please select a customer', 'danger'); return; }
+
+  const validItems = items.filter(Boolean).filter(i=>i.productId&&i.qty>0);
+  if (!validItems.length) { showToast('Add at least one item', 'danger'); return; }
+
+  const payload = {
+    customer: { id: parseInt(custId) },
+    invoiceDate: document.getElementById('inv-date').value,
+    gstType: document.getElementById('gst-type').value,
+    gstApplicable: document.getElementById('gst-applicable').checked,
+    status: 'PENDING',
+    items: validItems.map(i=>({
+      product: { id: parseInt(i.productId) },
+      qty: i.qty,
+      rate: i.rate,
+      amount: i.amount
+    }))
+  };
+
+  try {
+    const saved = await API.createInvoice(payload);
+    showToast('Invoice ' + saved.invoiceNumber + ' saved!');
+
+    if (sendWA) {
+      const cust = customers.find(c=>c.id==custId);
+      if (cust?.whatsapp) {
+        const msg = encodeURIComponent(`Dear ${cust.name},\n\nYour invoice ${saved.invoiceNumber} from Sivam Crackers\nTotal: ₹${saved.total?.toFixed(2)}\n\nThank you!`);
+        window.open(`https://wa.me/91${cust.whatsapp}?text=${msg}`, '_blank');
+      }
+    }
+
+    setTimeout(()=>{ window.location.href='invoice-list.html'; }, 1000);
+  } catch(e) { showToast('Save failed: '+e.message, 'danger'); }
+}
+</script>
+</body>
+</html>

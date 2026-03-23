@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin Panel — Sivam Crackers</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar">
+      <div class="topbar-title">Admin Panel</div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" onclick="saveProfile()">Save all changes</button>
+      </div>
+    </div>
+    <div class="page-body">
+      <div id="toast" class="alert" style="display:none"></div>
+
+      <div class="card" style="max-width:700px;">
+        <div class="card-header">
+          <span class="card-title">🏢 Business Profile</span>
+        </div>
+        <div class="card-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Business Name</label>
+              <input class="form-control" id="biz-name" placeholder="Sivam Crackers">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Tagline / Location</label>
+              <input class="form-control" id="biz-tagline" placeholder="Sivakasi, TN">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">GSTIN</label>
+              <input class="form-control" id="biz-gstin" placeholder="33AABCS1234A1Z5">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone / WhatsApp</label>
+              <input class="form-control" id="biz-phone" placeholder="9876543210">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Address (appears on invoice)</label>
+            <textarea class="form-control" id="biz-address" rows="3" placeholder="No. 42, Sivakasi Main Road, Sivakasi - 626123"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Brand Color</label>
+            <div class="color-swatches" id="color-swatches">
+              <div class="color-swatch selected" data-color="#E8472A" style="background:#E8472A" onclick="selectColor('#E8472A',this)"></div>
+              <div class="color-swatch" data-color="#00A884" style="background:#00A884" onclick="selectColor('#00A884',this)"></div>
+              <div class="color-swatch" data-color="#2563EB" style="background:#2563EB" onclick="selectColor('#2563EB',this)"></div>
+              <div class="color-swatch" data-color="#92400E" style="background:#92400E" onclick="selectColor('#92400E',this)"></div>
+              <div class="color-swatch" data-color="#6D28D9" style="background:#6D28D9" onclick="selectColor('#6D28D9',this)"></div>
+              <div class="color-swatch" data-color="#BE185D" style="background:#BE185D" onclick="selectColor('#BE185D',this)"></div>
+              <div class="color-swatch" data-color="#166534" style="background:#166534" onclick="selectColor('#166534',this)"></div>
+              <div class="color-swatch" data-color="#374151" style="background:#374151" onclick="selectColor('#374151',this)"></div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Logo Icon (emoji or text, max 2 chars)</label>
+            <div style="display:flex;gap:12px;align-items:center;">
+              <input class="form-control" id="biz-icon" maxlength="2" style="width:80px;font-size:20px;text-align:center;" placeholder="✦">
+              <div id="icon-preview" style="width:48px;height:48px;border-radius:12px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:22px;color:white;transition:background 0.3s;">✦</div>
+            </div>
+          </div>
+
+          <!-- Live preview -->
+          <div style="margin-top:24px;padding:16px;background:var(--sidebar-bg);border-radius:var(--radius-lg);">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div id="prev-icon" style="width:38px;height:38px;border-radius:10px;background:var(--brand);display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;font-weight:700;transition:background 0.3s;">✦</div>
+              <div>
+                <div id="prev-name" style="font-family:'Noto Serif',serif;font-size:14px;font-weight:700;color:#EDE5DC;">Sivam Crackers</div>
+                <div id="prev-tag" style="font-size:11px;color:#9C8A7E;">Sivakasi, TN</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Invoice Settings -->
+      <div class="card mt-24" style="max-width:700px;">
+        <div class="card-header"><span class="card-title">🧾 Invoice Settings</span></div>
+        <div class="card-body">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Default GST Type</label>
+              <select class="form-control" id="def-gst-type">
+                <option value="INTRASTATE">Intrastate — CGST + SGST</option>
+                <option value="INTERSTATE">Interstate — IGST</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Low Stock Alert Threshold (boxes)</label>
+              <input class="form-control" id="low-stock-threshold" type="number" value="20" min="1">
+            </div>
+          </div>
+          <div class="form-group">
+            <div class="toggle-wrap">
+              <label class="toggle">
+                <input type="checkbox" id="gst-default-on" checked>
+                <span class="toggle-slider"></span>
+              </label>
+              <span style="font-size:13px;font-weight:500">GST Applicable by default</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- About -->
+      <div class="card mt-24" style="max-width:700px;">
+        <div class="card-header"><span class="card-title">ℹ️ About</span></div>
+        <div class="card-body">
+          <table style="width:100%;font-size:13.5px;">
+            <tr><td class="text-muted" style="padding:6px 0;width:180px;">App Version</td><td class="fw-600">1.0.0</td></tr>
+            <tr><td class="text-muted" style="padding:6px 0;">Backend</td><td class="fw-600">Spring Boot 3.2 / MySQL</td></tr>
+            <tr><td class="text-muted" style="padding:6px 0;">Frontend</td><td class="fw-600">HTML + CSS + Vanilla JS</td></tr>
+            <tr><td class="text-muted" style="padding:6px 0;">HSN Code</td><td class="fw-600">3604 — Fireworks</td></tr>
+            <tr><td class="text-muted" style="padding:6px 0;">GST Slab</td><td class="fw-600">28%</td></tr>
+          </table>
+          <div class="mt-16">
+            <button class="btn btn-secondary btn-sm" onclick="testBackend()">🔗 Test Backend Connection</button>
+            <span id="conn-status" class="text-muted" style="font-size:12.5px;margin-left:10px;"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script>
+let selectedColor = '#E8472A';
+
+(async () => {
+  await loadProfile();
+  renderSidebar();
+  const p = JSON.parse(localStorage.getItem('bizProfile')||'{}');
+  populateForm(p);
+})();
+
+function populateForm(p) {
+  document.getElementById('biz-name').value    = p.businessName || 'Sivam Crackers';
+  document.getElementById('biz-tagline').value = p.tagline      || 'Sivakasi, TN';
+  document.getElementById('biz-gstin').value   = p.gstin        || '33AABCS1234A1Z5';
+  document.getElementById('biz-phone').value   = p.phone        || '9876543210';
+  document.getElementById('biz-address').value = p.address      || 'No. 42, Sivakasi Main Road, Sivakasi - 626123';
+  document.getElementById('biz-icon').value    = p.logoIcon     || '✦';
+  selectedColor = p.brandColor || '#E8472A';
+
+  // Highlight active color swatch
+  document.querySelectorAll('.color-swatch').forEach(s => {
+    s.classList.toggle('selected', s.dataset.color === selectedColor);
+  });
+
+  updatePreview();
+}
+
+function selectColor(color, el) {
+  selectedColor = color;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+  document.documentElement.style.setProperty('--brand', color);
+  updatePreview();
+}
+
+document.getElementById('biz-name').addEventListener('input', updatePreview);
+document.getElementById('biz-tagline').addEventListener('input', updatePreview);
+document.getElementById('biz-icon').addEventListener('input', updatePreview);
+
+function updatePreview() {
+  const name    = document.getElementById('biz-name').value || 'Sivam Crackers';
+  const tagline = document.getElementById('biz-tagline').value || 'Sivakasi, TN';
+  const icon    = document.getElementById('biz-icon').value || '✦';
+
+  document.getElementById('prev-name').textContent = name;
+  document.getElementById('prev-tag').textContent  = tagline;
+  document.getElementById('prev-icon').textContent = icon;
+  document.getElementById('icon-preview').textContent = icon;
+  document.getElementById('prev-icon').style.background    = selectedColor;
+  document.getElementById('icon-preview').style.background = selectedColor;
+}
+
+async function saveProfile() {
+  const data = {
+    businessName: document.getElementById('biz-name').value.trim(),
+    tagline:      document.getElementById('biz-tagline').value.trim(),
+    gstin:        document.getElementById('biz-gstin').value.trim(),
+    phone:        document.getElementById('biz-phone').value.trim(),
+    address:      document.getElementById('biz-address').value.trim(),
+    brandColor:   selectedColor,
+    logoIcon:     document.getElementById('biz-icon').value.trim() || '✦',
+  };
+  try {
+    const saved = await API.updateProfile(data);
+    localStorage.setItem('bizProfile', JSON.stringify(saved));
+    renderSidebar();
+    showToast('Profile saved successfully!');
+  } catch(e) {
+    // Save locally even if backend is down
+    localStorage.setItem('bizProfile', JSON.stringify(data));
+    renderSidebar();
+    showToast('Saved locally (backend not reachable)', 'danger');
+  }
+}
+
+async function testBackend() {
+  const el = document.getElementById('conn-status');
+  el.textContent = 'Testing...';
+  try {
+    await API.getDashboard();
+    el.textContent = '✅ Connected to backend at localhost:8080';
+    el.style.color = 'var(--success)';
+  } catch(e) {
+    el.textContent = '❌ Backend not reachable. Start with: mvn spring-boot:run';
+    el.style.color = 'var(--danger)';
+  }
+}
+</script>
+</body>
+</html>

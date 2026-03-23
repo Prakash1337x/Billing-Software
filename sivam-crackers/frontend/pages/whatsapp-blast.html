@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp Blast — Sivam Crackers</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <div class="topbar"><div class="topbar-title">WhatsApp Blast</div></div>
+    <div class="page-body">
+      <div id="toast" class="alert" style="display:none"></div>
+      <div style="display:grid;grid-template-columns:1fr 280px;gap:20px;">
+        <!-- Compose -->
+        <div class="card card-body">
+          <div class="card-title mb-16">💬 Compose Message</div>
+          <div class="form-group">
+            <label class="form-label">Message Template</label>
+            <textarea class="form-control" id="msg-template" rows="6" oninput="updatePreview(this.value)">Dear {name},
+
+Sivam Crackers-ல இருந்து special Diwali offer!
+Top quality fireworks at wholesale prices.
+Order now: 9876543210
+
+*Sivam Crackers, Sivakasi*</textarea>
+            <div class="text-muted mt-8" style="font-size:12px">Use <code>{name}</code> for customer name auto-fill</div>
+          </div>
+
+          <div class="form-group mt-16">
+            <label class="form-label">Select Customers</label>
+            <div class="flex flex-gap-8 mb-16">
+              <button class="btn btn-secondary btn-sm" onclick="selectAll()">Select all</button>
+              <button class="btn btn-ghost btn-sm" onclick="clearAll()">Clear</button>
+            </div>
+            <div id="customer-list" style="display:flex;flex-direction:column;gap:6px;">
+              <div class="text-muted"><span class="spinner"></span> Loading...</div>
+            </div>
+          </div>
+
+          <div class="mt-16">
+            <button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;" onclick="sendBlast()">
+              💬 Open WhatsApp for each selected
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div>
+          <div class="card card-body">
+            <div class="card-title mb-16">Preview</div>
+            <div class="wa-preview">
+              <div class="wa-bubble">
+                <div id="wa-preview-text" style="white-space:pre-wrap">Dear Customer,...</div>
+                <div class="wa-time">Now ✓✓</div>
+              </div>
+            </div>
+            <div class="how-it-works mt-16" style="color:var(--text-muted);font-size:12px;line-height:1.6;">
+              <strong>How it works:</strong> Click "Open WhatsApp" — browser opens wa.me link for each selected customer one by one. Customer number auto-fills. Just hit Send.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/app.js"></script>
+<script>
+let customers = [];
+
+(async () => {
+  await loadProfile();
+  renderSidebar();
+  try {
+    customers = await API.getCustomers();
+    renderCustomerList();
+  } catch(e) {
+    document.getElementById('customer-list').innerHTML = '<div class="text-muted">Backend not connected</div>';
+  }
+  updatePreview(document.getElementById('msg-template').value);
+})();
+
+function renderCustomerList() {
+  const container = document.getElementById('customer-list');
+  if (!customers.length) { container.innerHTML='<div class="text-muted">No customers found</div>'; return; }
+  container.innerHTML = customers.map(c => `
+    <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;background:var(--surface);">
+      <input type="checkbox" class="cust-chk" data-id="${c.id}" data-name="${c.name}" data-phone="${c.whatsapp||''}" style="accent-color:var(--brand);" checked>
+      <span class="fw-600">${c.name}</span>
+      <span class="text-muted" style="font-size:12px">💬 ${c.whatsapp||'—'}</span>
+    </label>`).join('');
+}
+
+function selectAll() { document.querySelectorAll('.cust-chk').forEach(c=>c.checked=true); }
+function clearAll()  { document.querySelectorAll('.cust-chk').forEach(c=>c.checked=false); }
+
+function updatePreview(text) {
+  document.getElementById('wa-preview-text').textContent = text.replace('{name}', 'Customer');
+}
+
+function sendBlast() {
+  const selected = [...document.querySelectorAll('.cust-chk:checked')];
+  if (!selected.length) { showToast('Select at least one customer', 'danger'); return; }
+  const template = document.getElementById('msg-template').value;
+  let i = 0;
+  function openNext() {
+    if (i >= selected.length) { showToast(`Sent to ${selected.length} customer(s)!`); return; }
+    const el = selected[i++];
+    const name = el.dataset.name;
+    const phone = el.dataset.phone;
+    if (!phone) { openNext(); return; }
+    const msg = encodeURIComponent(template.replace(/{name}/g, name));
+    window.open(`https://wa.me/91${phone}?text=${msg}`, '_blank');
+    setTimeout(openNext, 1500);
+  }
+  openNext();
+}
+</script>
+</body>
+</html>
